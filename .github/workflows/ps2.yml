@@ -1,7 +1,8 @@
 # .github/workflows/ps2.yml of ps2max32/mxlink (template: ci/mxlink.yml of ps2max32/docker).
 # Builds with the commits its ps2max.deps names (LLVM, maxsdk, ...), through
 # the reusable build of ps2max32/docker. Every push and PR: ps2link.irx
-# (the kernel's host link) and mxlink.elf (the app, mc0:/MXOS/MXLINK.ELF) as an artifact.
+# (the kernel's host link), mxlink.elf (the app, mc0:/MXOS/MXLINK.ELF) and the
+# standalone loader (its folder MXLINK/, and mxlink-high.elf) as an artifact.
 name: ps2
 
 on:
@@ -16,4 +17,6 @@ jobs:
       artifacts: |
         out/ps2link.irx
         out/mxlink.elf
+        out/standalone/MXLINK/
+        out/standalone/mxlink-high.elf
       release: false

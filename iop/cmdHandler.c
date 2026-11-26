@@ -256,8 +256,34 @@ static void pkoStatusStarting(void)
     status.state = 0;
 }
 
+// Which EE side serves the host (NPM_LINK, common/pko.h's struct
+// pko_link): mx OS's (the kernel, mxlink's app beside it) or the standalone
+// loader; with the kernel's version and mxlink's. The standalone loader
+// sends it before each status record; the kernel sends status records only
+// (for now: then the kernel's version is not known). So a status record
+// without it is the kernel's: mx OS.
+#define LINK_UNKNOWN    0
+#define LINK_MXOS       1
+#define LINK_STANDALONE 2
+static struct
+{
+    unsigned int kind;
+    unsigned int kernel;
+    char version[16];
+} link;
+static int status_seen;
+
+void pkoSetLink(const void *data, int size)
+{
+    if (size > sizeof(link))
+        size = sizeof(link);
+    memcpy(&link, data, size);
+    link.version[sizeof(link.version) - 1] = '\0';
+}
+
 void pkoSetStatus(const void *data, int size)
 {
+    status_seen = 1;
     if (size > sizeof(status))
         size = sizeof(status);
     memcpy(&status, data, size);
@@ -323,13 +349,22 @@ pkoStatus(int sock, struct sockaddr_in *to, int tolen)
 
     rly.cmd = htonl(PKO_STATUS_RLY);
     rly.len = htons(sizeof(rly));
-    rly.version = htonl(2);
+    rly.version = htonl(3);
     rly.state = htonl(status.state);
     rly.returns = htonl(status.returns);
     rly.last_status = htonl(status.last_status);
     memcpy(rly.path, status.path, PKO_MAX_PATH);
     memcpy(rly.model, model, sizeof(rly.model));
     memcpy(rly.rom, rom, sizeof(rly.rom));
+    {
+        unsigned int kind = link.kind ? link.kind : status_seen ? LINK_MXOS : LINK_UNKNOWN;
+        static const char *const kinds[3] = {"unknown", "mxos", "standalone"};
+
+        memset(rly.link, 0, sizeof(rly.link));
+        strcpy(rly.link, kinds[kind < 3 ? kind : 0]);
+        rly.kernel = htonl(link.kind ? link.kernel : 0);
+        memcpy(rly.mxlink, link.version, sizeof(rly.mxlink));
+    }
     sendto(sock, &rly, sizeof(rly), 0, (struct sockaddr *)to, tolen);
 }
 

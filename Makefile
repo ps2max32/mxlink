@@ -3,7 +3,8 @@
 # side, the app in ee/ (mx OS plan, step 2e-4), a service the kernel starts;
 # the kernel (apps/mxos/ee/cmd.c) still serves the commands the app does not.
 #
-#   make    build/apps/mxlink/ps2link.irx and mxlink.elf (the app)
+#   make    build/apps/mxlink/ps2link.irx and mxlink.elf (the app), and
+#           the standalone loader (standalone/: build/apps/mxlink/standalone)
 
 all:
 
@@ -18,11 +19,16 @@ IOP_FLAGS = $(IOP_CFLAGS) -Os -Werror $(IOP_INCS) -Iiop
 IOP_SRCS  = net_fsys.c net_fio.c ps2link.c cmdHandler.c nprintf.c excepHandler.c
 IOP_OBJS  = $(IOP_SRCS:%.c=$(OUT)/obj/%.o)
 
-all: $(OUT)/ps2link.irx app
+all: $(OUT)/ps2link.irx app standalone
 
 app:
 	$(MAKE) -C ee OUT=$(OUT)
-.PHONY: app
+standalone: $(OUT)/ps2link.irx
+	$(MAKE) -C standalone BUILD=$(OUT) PS2MAX_IRX=$(PS2MAX_IOP_SDK)/iop/irx
+# its test on PCSX2 (standalone/Makefile)
+standalone-emu: $(OUT)/ps2link.irx
+	$(MAKE) -C standalone BUILD=$(OUT) PS2MAX_IRX=$(PS2MAX_IOP_SDK)/iop/irx emu
+.PHONY: app standalone standalone-emu
 
 $(OUT)/obj/%.o: iop/%.c $(wildcard iop/*.h) $(PS2MAX)/libs/maxsdk/iop/iop.mk
 	@mkdir -p $(dir $@)

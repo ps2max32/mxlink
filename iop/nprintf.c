@@ -17,9 +17,11 @@
 ////////////////////////////////////////////////////////////////////////
 #define NPM_PUTS     0x01
 #define NPM_STATUS   0x02 /* mxlink: the status record (cmdHandler.c) */
+#define NPM_LINK     0x03 /* mxlink: which EE side it is (cmdHandler.c) */
 #define RPC_NPM_USER 0x014d704e
 
 void pkoSetStatus(const void *data, int size);
+void pkoSetLink(const void *data, int size);
 
 ////////////////////////////////////////////////////////////////////////
 static void *
@@ -34,6 +36,9 @@ naplinkRpcHandler(int cmd, void *buffer, int size)
             break;
         case NPM_STATUS:
             pkoSetStatus(buffer, size);
+            break;
+        case NPM_LINK:
+            pkoSetLink(buffer, size);
             break;
         default:
             printf("unknown npm rpc call\n");

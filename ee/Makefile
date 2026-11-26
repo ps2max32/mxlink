@@ -17,11 +17,16 @@ MX_TARGET = mxos
 include $(PS2MAX)/libs/maxsdk/mk/maxsdk.mk
 
 SRCS = main.c
-OBJS = $(SRCS:%.c=$(OUT)/obj/ee/%.o)
+# ps2client's commands, the standalone loader's too (../common)
+OBJS = $(SRCS:%.c=$(OUT)/obj/ee/%.o) $(OUT)/obj/ee/pko.o
 
 all: $(OUT)/mxlink.elf $(OUT)/mxlink-status.elf
 
-$(OUT)/obj/ee/%.o: %.c $(MX_HDRS)
+$(OUT)/obj/ee/%.o: %.c ../common/pko.h $(MX_HDRS)
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(OUT)/obj/ee/pko.o: ../common/pko.c ../common/pko.h $(MX_HDRS)
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
