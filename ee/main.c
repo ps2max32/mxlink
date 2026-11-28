@@ -1,6 +1,6 @@
 /* mxlink, the host link, as an app (mx OS step 2e-4; libs/maxsdk/docs/
    mx-os-apps-plan.md): a service beside every program in front, on the
-   kernel's general interface only (kernel version 20). A text service: what
+   kernel's general interface only (kernel version 52). A text service: what
    it has to say goes to the kernel's log (mx_printf), which the shell shows
    as its console, and the host's console; no screen of its own.
 
@@ -13,8 +13,11 @@
    - the kernel's events: the end of a program the host started, with the
      test end marker for the host's runner (the kernel prints none while a
      service is beside);
-   - its port "mxlink": requests from other processes (the shell): "status";
-   - the log, read as the host's console will be; counted for now.
+   - its port "mxlink": requests from other processes (the shell): "status".
+
+   Beside a game it sleeps: no thread wakes but for a host command, a
+   request or a program's end (kernel version 52: none of the kernel's
+   hints, mx_proc_event_mask(0); it does not read the log).
 
    Started by the host (`execee host:mxlink.elf marker`), it prints the
    end marker itself once it is the service, so that the run ends there. */
@@ -25,7 +28,6 @@
 #include <mx/iop.h>
 #include <mx/kernel.h>
 #include <mx/loader.h>
-#include <mx/log.h>
 #include <mx/msg.h>
 #include <mx/proc.h>
 #include <mx/sif.h>
@@ -39,7 +41,7 @@
 MX_CORE_HEAP(128 << 10);
 
 static int events, requests, channel;
-static volatile u32 ends, last_status, host_cmds, log_pieces, log_bytes;
+static volatile u32 ends, last_status, host_cmds;
 /* the program the host started, until its end */
 static volatile int host_child;
 
@@ -202,25 +204,11 @@ static void serve(void *arg) {
     int n, shell;
     if (!strcmp(req, "status"))
       n = mx_snprintf(rep, sizeof rep,
-                      "mxlink: front %d, %u ends (last %d), %u host commands, log %u pieces %u bytes",
-                      front(&shell), ends, (int)last_status, host_cmds, log_pieces, log_bytes);
+                      "mxlink: front %d, %u ends (last %d), %u host commands", front(&shell), ends,
+                      (int)last_status, host_cmds);
     else
       n = mx_snprintf(rep, sizeof rep, "mxlink: unknown request");
     mx_msg_reply(id, rep, (u32)n + 1);
-  }
-}
-
-/* the log, as the host's console will read it */
-static void on_log(void *arg) {
-  (void)arg;
-  u32 pos = 0;
-  static char buf[80];
-  for (;;) {
-    int n = mx_log_read(&pos, buf, sizeof buf, 0, 1);
-    if (n < 0)
-      return;
-    log_pieces++;
-    log_bytes += (u32)n;
   }
 }
 
@@ -245,29 +233,21 @@ static void test_stop(void *arg) {
   mx_printf("@@PS2TEST_END@@ status=%d\n", r < 0 || front(&shell) ? 1 : 0);
 }
 
-static u8 stacks[4][8 << 10] MX_ALIGNED(16) MX_IRQ_DATA; /* stacks: the core's interrupt part */
+static u8 stacks[3][8 << 10] MX_ALIGNED(16) MX_IRQ_DATA; /* stacks: the core's interrupt part */
 
 int main(int argc, char **argv) {
-  if (!mx__kernel || mx__kernel->version < 18)
-    return 1;
-  if (mx__kernel->version < 20) {
-    /* the kernel serves the host itself: a service that does nothing, so
-       that the shell comes (an older kernel would start it again and again) */
-    mx_proc_service();
-    for (;;)
-      mx_sleep_us(1000000);
-  }
+  if (!mx__kernel || mx__kernel->version < 52)
+    return 1; /* the kernel serves the host itself then (reset, execee, ping) */
   events = mx_port_create("mxlink.events");
   requests = mx_port_create("mxlink");
   channel = mx_port_create("mxlink.host");
   if (events < 0 || requests < 0 || channel < 0 || mx_proc_events(events) < 0 ||
-      mx_iop_channel(MX_IOP_CHANNEL_HOST, channel) < 0) {
+      mx_iop_channel(MX_IOP_CHANNEL_HOST, channel) < 0 || mx_proc_event_mask(0) < 0) {
     mx_printf("mxlink: no ports, events or the host link's channel\n");
     return 1;
   }
   mx_thread_start(serve, 0, stacks[0], sizeof stacks[0], 40);
   mx_thread_start(on_host, 0, stacks[1], sizeof stacks[1], 40);
-  mx_thread_start(on_log, 0, stacks[2], sizeof stacks[2], 100);
   int first = mx_proc_service();
   if (first < 0) {
     mx_printf("mxlink: cannot be a service here\n");
@@ -282,7 +262,7 @@ int main(int argc, char **argv) {
   if (first > 0 && found && !shell)
     host_child = first;
   if (argc > 1 && !strcmp(argv[1], "test-stop"))
-    mx_thread_start(test_stop, argc > 2 ? argv[2] : 0, stacks[3], sizeof stacks[3], 40);
+    mx_thread_start(test_stop, argc > 2 ? argv[2] : 0, stacks[2], sizeof stacks[2], 40);
   if (argc > 1 && !strcmp(argv[1], "marker"))
     mx_printf("@@PS2TEST_END@@ status=0\n");
   on_events();
