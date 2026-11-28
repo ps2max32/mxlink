@@ -33,8 +33,10 @@ $(OUT)/obj/ee/pko.o: ../common/pko.c ../common/pko.h $(MX_HDRS)
 # libmxk: the kernel's services
 LIB = $(MAXSDK_OUT)/libmxk.a
 $(LIB): $(MX_LIB)
+# a main stack of 16 KiB (the default is 128): its main thread only waits for the
+# kernel's events, and a process's stacks stay resident beside (mx OS plan step 6)
 $(OUT)/mxlink.elf: $(OBJS) $(LIB) $(MX_CRT0) $(MX_LD)
-	$(call link,$@,$(MX_CRT0) $(OBJS) $(LIB))
+	$(call link,$@,--defsym=__mx_stack_size=0x4000 $(MX_CRT0) $(OBJS) $(LIB))
 
 # a program to run in front of it (tests/status.c)
 $(OUT)/obj/ee/tests/%.o: tests/%.c $(MX_HDRS)
