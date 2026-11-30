@@ -12,7 +12,9 @@
      ps2sdk program);
    - the kernel's events: the end of a program the host started, with the
      test end marker for the host's runner (the kernel prints none while a
-     service is beside);
+     service is beside); while a process it started is left (whose parent
+     ended before it, this service's child since kernel version 55) the run
+     goes on with that one;
    - its port "mxlink": requests from other processes (the shell): "status".
 
    Beside a game it sleeps: no thread wakes but for a host command, a
@@ -185,8 +187,17 @@ static void on_events(void) {
     ends++;
     last_status = (u32)e.status;
     if (e.proc == host_child) {
-      host_child = 0;
-      mx_printf("@@PS2TEST_END@@ status=%d\n", e.status);
+      /* the host's run goes on while a process it started is left: one
+         whose parent ended before it is this one's child now (kernel
+         version 55), the one in front first */
+      static struct mx_proc_info p[8];
+      int n = mx__kernel->version >= 55 ? mx_proc_list(p, 8) : 0, me = mx_proc_self(), next = 0;
+      for (int i = n < 8 ? n - 1 : 7; i >= 0; i--)
+        if (p[i].parent == me && p[i].id != e.proc)
+          next = p[i].id;
+      host_child = next;
+      if (!next)
+        mx_printf("@@PS2TEST_END@@ status=%d\n", e.status);
     }
   }
 }
