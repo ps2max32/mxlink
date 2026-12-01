@@ -44,8 +44,14 @@ MX_CORE_HEAP(128 << 10);
 
 static int events, requests, channel;
 static volatile u32 ends, last_status, host_cmds;
-/* the program the host started, until its end */
+/* the program the host started, until its end; then one it left (its
+   orphans), until the last one's end */
 static volatile int host_child;
+/* the run's own program and its exit status: the run's status, as a
+   shell's $? is the program's, not its children's (a test whose program
+   ended beside its child had the child's: a failure passed) */
+static volatile int host_run, host_run_status;
+static void run_start(int id) { host_child = host_run = id, host_run_status = 0; }
 
 /* ---- ps2client's commands (../common/pko.c, the side's functions) ------- */
 
@@ -150,7 +156,7 @@ static void execee(const u8 *p, u32 len) {
     mx_printf("@@PS2TEST_END@@ status=127\n");
     return;
   }
-  host_child = id;
+  run_start(id);
 }
 
 /* the kernel's packets of the host link, one at a time */
@@ -186,6 +192,8 @@ static void on_events(void) {
       continue;
     ends++;
     last_status = (u32)e.status;
+    if (e.proc == host_run)
+      host_run_status = e.status;
     if (e.proc == host_child) {
       /* the host's run goes on while a process it started is left: one
          whose parent ended before it is this one's child now (kernel
@@ -197,7 +205,7 @@ static void on_events(void) {
           next = p[i].id;
       host_child = next;
       if (!next)
-        mx_printf("@@PS2TEST_END@@ status=%d\n", e.status);
+        mx_printf("@@PS2TEST_END@@ status=%d\n", host_run_status);
     }
   }
 }
@@ -237,7 +245,7 @@ static void test_stop(void *arg) {
     int c = mx_proc_spawn(1, prog, (u32)strlen(prog) + 1, 0);
     mx_printf("mxlink: test: %s: process %d\n", prog, c);
     if (c > 0) {
-      host_child = c;
+      run_start(c);
       return;
     }
   }
@@ -271,7 +279,7 @@ int main(int argc, char **argv) {
      already (then the other is in front) */
   int found, shell = first > 0 ? proc_shell(first, &found) : 0;
   if (first > 0 && found && !shell)
-    host_child = first;
+    run_start(first);
   if (argc > 1 && !strcmp(argv[1], "test-stop"))
     mx_thread_start(test_stop, argc > 2 ? argv[2] : 0, stacks[2], sizeof stacks[2], 40);
   if (argc > 1 && !strcmp(argv[1], "marker"))

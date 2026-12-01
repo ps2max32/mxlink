@@ -38,7 +38,8 @@ the boot and the shell after it (`make -C apps/mxos shell` puts both into the ca
   `startvu` and `stopvu`. For them the shell in front ends (the text screen after it until a
   reset); another program in front refuses them. ps2link.irx still sends them to the kernel by
   SIF DMA;
-- the kernel's events: the end of the host's program, with the runner's end marker;
+- the kernel's events: the end of the host's program, with the runner's end marker (after the
+  end of the last process it left, with the program's own status);
 - its port `mxlink`: requests from other processes (`status`);
 - the log, read as the host's console will be.
 
