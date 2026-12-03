@@ -141,7 +141,7 @@ int pko_files_free(const char *what) {
   return 0;
 }
 
-/* execee: the program started in front, the shell ended for it */
+/* execee: the program started and given the front, the shell ended for it */
 static void execee(const u8 *p, u32 len) {
   int argc;
   const char *args;
@@ -149,6 +149,10 @@ static void execee(const u8 *p, u32 len) {
   if (pko_execee_args(p, len, &argc, &args, &n) < 0 || pko_files_free("execee") < 0)
     return;
   int id = mx_proc_spawn(argc, args, n, host_swap());
+  /* kernel version 63: a spawn runs beside; the host's run is in front
+     (this one is the front's manager for it, as the shell for a game) */
+  if (id > 0)
+    mx_front_give(id);
   if (id < 0) {
     mx_printf("mxlink: execee %s: did not start\n", args);
     /* the run's end: a refused program (not an MXOS one) ends it as a
@@ -243,6 +247,8 @@ static void test_stop(void *arg) {
   mx_printf("mxlink: test: %d, in front now %d\n", r, front(&shell));
   if (prog && r == 0) {
     int c = mx_proc_spawn(1, prog, (u32)strlen(prog) + 1, 0);
+    if (c > 0)
+      mx_front_give(c);
     mx_printf("mxlink: test: %s: process %d\n", prog, c);
     if (c > 0) {
       run_start(c);
