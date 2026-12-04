@@ -16,7 +16,7 @@ OUT    ?= $(PS2MAX)/build/apps/mxlink
 # files of maxsdk's and ps2sdk's IOP libraries
 include $(PS2MAX)/libs/maxsdk/iop/iop.mk
 IOP_FLAGS = $(IOP_CFLAGS) -Os -Werror $(IOP_INCS) -Iiop
-IOP_SRCS  = net_fsys.c net_fio.c ps2link.c cmdHandler.c nprintf.c excepHandler.c
+IOP_SRCS  = net_fsys.c net_fio.c ps2link.c cmdHandler.c nprintf.c excepHandler.c iopthreads.c
 IOP_OBJS  = $(IOP_SRCS:%.c=$(OUT)/obj/%.o)
 
 all: $(OUT)/ps2link.irx app standalone

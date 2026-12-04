@@ -438,6 +438,14 @@ cmdListener(int sock)
             case PKO_STATUS_CMD:
                 pkoStatus(sock, &remote_addr, addrlen);
                 break;
+            case PKO_THREADS_CMD: {
+                void pkoThreads(int sock, struct sockaddr_in *to, int tolen, unsigned int from);
+                unsigned int from = 0;
+                if (len >= (int)sizeof(pko_pkt_hdr) + 4)
+                    from = ntohl(*(unsigned int *)(recvbuf + sizeof(pko_pkt_hdr)));
+                pkoThreads(sock, &remote_addr, addrlen, from);
+                break;
+            }
             default:
                 dbgprintf("IOP cmd: Uknown cmd received\n");
                 break;

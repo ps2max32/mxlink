@@ -52,6 +52,10 @@
    neither the EE nor the host: connection: safe while a program runs */
 #define PKO_STATUS_CMD   0xbabe020e
 #define PKO_STATUS_RLY   0xbabe020f
+/* mxlink: the IOP's threads (iopthreads.c), answered as the status; the
+   request's word after the header: the first thread's index */
+#define PKO_THREADS_CMD  0xbabe0210
+#define PKO_THREADS_RLY  0xbabe0211
 
 #define PKO_RPC_RESET    1
 #define PKO_RPC_EXECEE   2
