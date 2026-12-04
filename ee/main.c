@@ -122,9 +122,44 @@ static const char *host_swap(void) {
   return !strncmp(swap, "host:", 5) ? swap : 0;
 }
 
-/* Nothing in front, for a command of the host: the shell ends (the text
-   screen after it, until the next reset); another program stays and the
-   command is refused. 0, or -1. */
+/* the processes id started, and theirs, ended first (a process group: the
+   shell's downloader beside it). Left over, each would be this one's child
+   after the shell's end (kernel version 55), the host's run (on_events) would
+   go on until it ended and its end marker never came, and the kernel would
+   start no shell while one ran beside. */
+static int is_below(const struct mx_proc_info *p, int n, int id, int top) {
+  for (int hops = 0; hops < 8 && id > 0; hops++) {
+    int parent = 0;
+    for (int i = 0; i < n; i++)
+      if (p[i].id == id)
+        parent = p[i].parent;
+    if (parent == top)
+      return 1;
+    id = parent;
+  }
+  return 0;
+}
+static void end_below(int top) {
+  static struct mx_proc_info p[16];
+  for (int round = 0; round < 50; round++) {
+    int n = mx_proc_list(p, 16), any = 0;
+    if (n > 16)
+      n = 16;
+    for (int i = 0; i < n; i++)
+      if (p[i].id != top && is_below(p, n, p[i].id, top)) {
+        mx_proc_kill(p[i].id, 0);
+        any = 1;
+      }
+    if (!any)
+      return;
+    mx_sleep_us(20000); /* until they are gone (not its children: no wait) */
+  }
+  mx_printf("mxlink: the shell's processes did not end\n");
+}
+
+/* Nothing in front, for a command of the host: the shell ends, with what it
+   started (the text screen after it, until the next reset); another program
+   stays and the command is refused. 0, or -1. */
 int pko_files_free(const char *what) {
   int shell, id = front(&shell);
   if (!id)
@@ -134,6 +169,7 @@ int pko_files_free(const char *what) {
     return -1;
   }
   int st;
+  end_below(id);
   if (mx_proc_kill(id, 0) < 0 || mx_proc_wait(id, &st, 0) < 0) {
     mx_printf("mxlink: %s: the shell did not end\n", what);
     return -1;
