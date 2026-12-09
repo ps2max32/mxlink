@@ -307,8 +307,8 @@ int main(int argc, char **argv) {
     mx_printf("mxlink: no ports, events or the host link's channel\n");
     return 1;
   }
-  mx_thread_start(serve, 0, stacks[0], sizeof stacks[0], 40);
-  mx_thread_start(on_host, 0, stacks[1], sizeof stacks[1], 40);
+  mx_thread_start(serve, 0, stacks[0], sizeof stacks[0], MX_PRIO_HANDLER + 8);
+  mx_thread_start(on_host, 0, stacks[1], sizeof stacks[1], MX_PRIO_HANDLER + 8);
   int first = mx_proc_service();
   if (first < 0) {
     mx_printf("mxlink: cannot be a service here\n");
@@ -323,7 +323,7 @@ int main(int argc, char **argv) {
   if (first > 0 && found && !shell)
     run_start(first);
   if (argc > 1 && !strcmp(argv[1], "test-stop"))
-    mx_thread_start(test_stop, argc > 2 ? argv[2] : 0, stacks[2], sizeof stacks[2], 40);
+    mx_thread_start(test_stop, argc > 2 ? argv[2] : 0, stacks[2], sizeof stacks[2], MX_PRIO_HANDLER + 8);
   if (argc > 1 && !strcmp(argv[1], "marker"))
     mx_printf("@@PS2TEST_END@@ status=0\n");
   on_events();
