@@ -23,11 +23,14 @@ all: $(OUT)/ps2link.irx app standalone
 
 app:
 	$(MAKE) -C ee OUT=$(OUT)
+# OUT given to the standalone loader too: an OUT from the command line (apps/mxos's
+# OUT=.../mxlink) goes on to every sub-make, and its mxlink.elf then took the place
+# of the app's, which a parallel build left either way
 standalone: $(OUT)/ps2link.irx
-	$(MAKE) -C standalone BUILD=$(OUT) PS2MAX_IRX=$(PS2MAX_IOP_SDK)/iop/irx
+	$(MAKE) -C standalone BUILD=$(OUT) OUT=$(OUT)/standalone PS2MAX_IRX=$(PS2MAX_IOP_SDK)/iop/irx
 # its test on PCSX2 (standalone/Makefile)
 standalone-emu: $(OUT)/ps2link.irx
-	$(MAKE) -C standalone BUILD=$(OUT) PS2MAX_IRX=$(PS2MAX_IOP_SDK)/iop/irx emu
+	$(MAKE) -C standalone BUILD=$(OUT) OUT=$(OUT)/standalone PS2MAX_IRX=$(PS2MAX_IOP_SDK)/iop/irx emu
 .PHONY: app standalone standalone-emu
 
 $(OUT)/obj/%.o: iop/%.c $(wildcard iop/*.h) $(PS2MAX)/libs/maxsdk/iop/iop.mk
